@@ -113,6 +113,8 @@ let timerId = null;
 let tries = 0;
 let solution = null;
 
+let history = []; //이전 상태 저장
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -357,6 +359,8 @@ function shake() {
   }
   shapes = { ...PIECES };
   selectedId = null;
+  history = [];
+
   fixedId = pickedId;
 
   clearInterval(timerId);
@@ -379,6 +383,30 @@ function checkWin() {
     console.log("완성!");
   }
 }
+
+function saveHistory() {
+  //이전 상태 저장
+  history.push({
+    board: board.map((row) => [...row]),
+    trayIds: [...trayIds],
+    shapes: { ...shapes },
+  });
+}
+
+function undo() {
+  //이전 상태 복원
+  if (trayIds.length === 0 || history.length === 0) return;
+
+  const prev = history.pop();
+  board = prev.board;
+  trayIds = prev.trayIds;
+  shapes = prev.shapes;
+  selectedId = null;
+
+  renderBoard(board);
+  renderTray();
+}
+
 function giveHint() {
   //힌트
   if (trayIds.length === 0) return;
@@ -422,6 +450,7 @@ function giveHint() {
       }
     }
   }
+  saveHistory();
 
   place(board, cells, 0, 0, id);
   shapes[id] = normalize(cells);
@@ -443,6 +472,7 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
   const id = board[Number(hole.dataset.y)][Number(hole.dataset.x)];
   if (id === null || id === fixedId) return;
 
+  saveHistory();
   remove(board, id);
   trayIds.push(id);
 
@@ -486,6 +516,7 @@ document.addEventListener("pointerup", () => {
   const piece = shapes[drag.id];
 
   if (canPlace(board, piece, x, y)) {
+    saveHistory();
     place(board, piece, x, y, drag.id);
     trayIds = trayIds.filter((id) => id !== drag.id);
     selectedId = null;
@@ -515,16 +546,19 @@ document.querySelector("#tray").addEventListener("click", (e) => {
 
 document.querySelector("#rotate").addEventListener("click", () => {
   if (!selectedId) return; // 고른 조각이 없으면 무시
+  saveHistory();
   shapes[selectedId] = rotate(shapes[selectedId]);
   renderTray();
 });
 
 document.querySelector("#flip").addEventListener("click", () => {
   if (!selectedId) return; // 고른 조각이 없으면 무시
+  saveHistory();
   shapes[selectedId] = flip(shapes[selectedId]);
   renderTray();
 });
 
 document.querySelector("#shake").addEventListener("click", shake);
 document.querySelector("#hint").addEventListener("click", giveHint);
+document.querySelector("#undo").addEventListener("click", undo);
 shake();
