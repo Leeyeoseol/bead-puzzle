@@ -121,6 +121,40 @@ let hintCount = 0; //힌트 횟수
 
 let pressed = null; //마우스 누른거
 
+let isShaking = false; //흔드는 중
+
+//오디오
+let audio = null;
+let muted = localStorage.getItem("muted") === "true";
+
+//전자음
+function beep(freq, ms = 60, delay = 0) {
+  if (!audio || muted) return;
+
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  const start = audio.currentTime + delay / 1000;
+  const end = start + ms / 1000;
+
+  osc.type = "square";
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.05, start);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+
+  osc.connect(gain).connect(audio.destination);
+  osc.start(start);
+  osc.stop(end);
+}
+
+//AudioContext 초기화
+document.addEventListener("pointerdown", () => {
+  audio ??= new AudioContext();
+});
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -352,7 +386,9 @@ function updateTimer() {
   document.querySelector("#game-time").textContent = formatTime(elapsedSec);
 }
 
-function shake() {
+async function shake() {
+  if (isShaking) return;
+
   const allIds = Object.keys(PIECES);
   let pickedId = null;
 
@@ -387,14 +423,33 @@ function shake() {
 
   fixedId = pickedId;
 
+  //시작 구간
+  isShaking = true;
+  renderPause();
+  renderTray();
+
   clearInterval(timerId);
+  document.querySelector("#game-time").textContent = formatTime(0);
+  say("흔드는 중…");
+
+  for (let i = 0; i < 12; i++) {
+    const tempBoard = createBoard();
+    placeRandom(tempBoard, getRandomTransform(PIECES[pickedId]), pickedId);
+    renderBoard(tempBoard);
+    beep(200 + Math.random() * 600);
+    await wait(100);
+  }
+  //종료 및 시작
+  isShaking = false;
+  renderPause();
+  renderBoard(board);
+
   startTime = Date.now();
   updateTimer();
   timerId = setInterval(updateTimer, 200);
-
-  renderBoard(board);
-  renderTray();
+  say("조각을 끌어서 판을 채우세요");
 }
+
 function moveGhost(clientX, clientY) {
   if (!drag) return;
   drag.el.style.left = `${clientX - drag.el.offsetWidth / 2}px`;
@@ -412,7 +467,7 @@ function startDrag(id, x, y, saved) {
 function rotateCurrent() {
   //선택한 조각 회전
   const id = drag ? drag.id : selectedId;
-  if (!id || pausedAt !== null) return;
+  if (!id || pausedAt !== null || isShaking) return;
 
   if (!drag || !drag.saved) saveHistory();
   shapes[id] = rotate(shapes[id]);
@@ -434,6 +489,10 @@ function rotateCurrent() {
 function checkWin() {
   //완성 체크
   if (trayIds.length !== 0) return;
+
+  [523, 659, 784, 1047].forEach((freq, i) => {
+    beep(freq, 120, i * 120);
+  });
 
   clearInterval(timerId);
   const sec = Math.floor((Date.now() - startTime) / 1000);
@@ -478,14 +537,17 @@ function undo() {
 function renderPause() {
   //일시정지 화면
   const isPaused = pausedAt !== null;
+  const container = document.querySelector("#game-container");
 
-  document
-    .querySelector("#game-container")
-    .classList.toggle("paused", isPaused);
+  container.classList.toggle("paused", isPaused);
+  container.classList.toggle("shaking", isShaking); // 흔들림 애니메이션 토글
 
   for (const selector of ["#rotate", "#flip", "#undo", "#hint"]) {
-    document.querySelector(selector).disabled = isPaused;
+    document.querySelector(selector).disabled = isPaused || isShaking;
   }
+
+  document.querySelector("#pause").disabled = isShaking;
+  document.querySelector("#shake").disabled = isShaking;
 
   document.querySelector("#pause").textContent = isPaused
     ? "계속하기"
@@ -561,15 +623,30 @@ function giveHint() {
   selectedId = null;
 
   hintCount++;
+  beep(660);
 
   renderBoard(board);
   renderTray();
   checkWin();
 }
 
+function renderSound() {
+  //소리 켜기/끄기 버튼
+  document.querySelector("#sound-toggle").textContent = muted
+    ? "소리 켜기"
+    : "소리 끄기";
+}
+
+function toggleSound() {
+  muted = !muted;
+  localStorage.setItem("muted", muted);
+  renderSound();
+  beep(660);
+}
+
 document.querySelector("#game-board").addEventListener("click", (e) => {
   //조각 제거
-  if (trayIds.length === 0) return;
+  if (pausedAt !== null || isShaking || trayIds.length === 0) return;
 
   const hole = e.target.closest(".hole");
   if (!hole) return;
@@ -582,6 +659,7 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
   }
   saveHistory();
   remove(board, id);
+  beep(330);
   say("");
   trayIds.push(id);
 
@@ -591,7 +669,7 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
 
 document.querySelector("#tray").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
-  if (pausedAt !== null || drag) return;
+  if (pausedAt !== null || isShaking || drag) return;
   const pieceEl = e.target.closest(".piece");
   if (!pieceEl) return;
   startDrag(pieceEl.dataset.id, e.clientX, e.clientY, false);
@@ -599,8 +677,7 @@ document.querySelector("#tray").addEventListener("pointerdown", (e) => {
 
 document.querySelector("#game-board").addEventListener("pointerdown", (e) => {
   if (e.button !== 0) return;
-  //좌표 기억
-  if (pausedAt !== null || drag || trayIds.length === 0) return;
+  if (pausedAt !== null || isShaking || drag || trayIds.length === 0) return;
   const hole = e.target.closest(".hole");
   if (!hole) return;
   const x = Number(hole.dataset.x);
@@ -617,6 +694,7 @@ document.addEventListener("pointermove", (e) => {
 
     saveHistory();
     remove(board, id);
+    beep(330);
     trayIds.push(id);
     renderBoard(board);
     renderTray();
@@ -651,6 +729,7 @@ document.addEventListener("pointerup", (e) => {
   if (inside && canPlace(board, piece, x, y)) {
     if (!drag.saved) saveHistory();
     place(board, piece, x, y, drag.id);
+    beep(660);
     trayIds = trayIds.filter((id) => id !== drag.id);
     selectedId = null;
 
@@ -671,6 +750,7 @@ document.addEventListener("pointercancel", () => {
 });
 
 document.querySelector("#tray").addEventListener("click", (e) => {
+  if (pausedAt !== null || isShaking) return;
   const pieceEl = e.target.closest(".piece");
   if (!pieceEl) return; //빈 공간을 클릭한 경우 무시
 
@@ -699,7 +779,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 document.querySelector("#flip").addEventListener("click", () => {
-  if (!selectedId) return; // 고른 조각이 없으면 무시
+  if (!selectedId || pausedAt !== null || isShaking) return;
   saveHistory();
   shapes[selectedId] = flip(shapes[selectedId]);
   renderTray();
@@ -709,4 +789,6 @@ document.querySelector("#shake").addEventListener("click", shake);
 document.querySelector("#hint").addEventListener("click", giveHint);
 document.querySelector("#undo").addEventListener("click", undo);
 document.querySelector("#pause").addEventListener("click", togglePause);
+document.querySelector("#sound-toggle").addEventListener("click", toggleSound);
+renderSound();
 shake();

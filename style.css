@@ -158,3 +158,28 @@ button:disabled {
   mask: url("bead-mask.png") center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
+
+.shaking {
+  animation: shake 0.28s steps(1) infinite;
+}
+
+@keyframes shake {
+  0% {
+    transform: translate(-8px, 4px);
+  }
+  25% {
+    transform: translate(8px, -8px);
+  }
+  50% {
+    transform: translate(-4px, -4px);
+  }
+  75% {
+    transform: translate(8px, 8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shaking {
+    animation: none;
+  }
+}
