@@ -124,3 +124,13 @@ button {
 .ghost .bead {
   margin: 12px;
 }
+
+.paused .hole,
+.paused .piece {
+  visibility: hidden;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

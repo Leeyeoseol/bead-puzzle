@@ -115,6 +115,8 @@ let solution = null;
 
 let history = []; //이전 상태 저장
 
+let pausedAt = null; //일시정지 시간
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -361,6 +363,10 @@ function shake() {
   selectedId = null;
   history = [];
 
+  //일시정지 초기화
+  pausedAt = null;
+  renderPause();
+
   fixedId = pickedId;
 
   clearInterval(timerId);
@@ -405,6 +411,41 @@ function undo() {
 
   renderBoard(board);
   renderTray();
+}
+
+function renderPause() {
+  //일시정지 화면
+  const isPaused = pausedAt !== null;
+
+  document
+    .querySelector("#game-container")
+    .classList.toggle("paused", isPaused);
+
+  for (const selector of ["#rotate", "#flip", "#undo", "#hint"]) {
+    document.querySelector(selector).disabled = isPaused;
+  }
+
+  document.querySelector("#pause").textContent = isPaused
+    ? "계속하기"
+    : "일시정지";
+}
+
+function togglePause() {
+  //일시정지 다시 시작
+  if (trayIds.length === 0) return;
+
+  if (pausedAt === null) {
+    pausedAt = Date.now();
+    clearInterval(timerId);
+  } else {
+    //다시 시작
+    startTime += Date.now() - pausedAt;
+    pausedAt = null;
+    updateTimer();
+    timerId = setInterval(updateTimer, 200);
+  }
+
+  renderPause();
 }
 
 function giveHint() {
@@ -481,7 +522,7 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
 });
 
 document.querySelector("#tray").addEventListener("pointerdown", (e) => {
-  if (drag) return;
+  if (pausedAt !== null || drag) return;
 
   const pieceEl = e.target.closest(".piece");
   if (!pieceEl) return;
@@ -561,4 +602,5 @@ document.querySelector("#flip").addEventListener("click", () => {
 document.querySelector("#shake").addEventListener("click", shake);
 document.querySelector("#hint").addEventListener("click", giveHint);
 document.querySelector("#undo").addEventListener("click", undo);
+document.querySelector("#pause").addEventListener("click", togglePause);
 shake();
