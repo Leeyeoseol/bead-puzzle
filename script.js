@@ -550,8 +550,8 @@ function renderPause() {
   document.querySelector("#shake").disabled = isShaking;
 
   document.querySelector("#pause").textContent = isPaused
-    ? "계속하기"
-    : "일시정지";
+    ? "계속"
+    : "일시 정지";
 }
 
 function togglePause() {
