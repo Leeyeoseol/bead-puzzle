@@ -26,6 +26,7 @@ button {
   display: grid;
   grid-template-columns: 180px calc(var(--cell) * 11) 180px;
   gap: 28px;
+  user-select: none;
 }
 
 #gamebar-left,
@@ -147,18 +148,6 @@ button:disabled {
   height: 64px;
   margin: 0;
   border-radius: 50%;
-}
-
-.hole.fixed {
-  display: grid;
-  place-items: center;
-}
-
-.hole.fixed::after {
-  content: "";
-  width: 16px;
-  height: 16px;
-  background: #0f0f12;
 }
 
 .bead,

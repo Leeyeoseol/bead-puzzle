@@ -119,6 +119,8 @@ let pausedAt = null; //일시정지 시간
 
 let hintCount = 0; //힌트 횟수
 
+let pressed = null; //마우스 누른거
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -399,6 +401,36 @@ function moveGhost(clientX, clientY) {
   drag.el.style.top = `${clientY - drag.el.offsetHeight / 2}px`;
 }
 
+function startDrag(id, x, y, saved) {
+  const ghostEl = createPieceEl(id);
+  ghostEl.classList.add("ghost");
+  document.querySelector("#game-container").appendChild(ghostEl);
+  drag = { id, el: ghostEl, saved };
+  moveGhost(x, y);
+}
+
+function rotateCurrent() {
+  //선택한 조각 회전
+  const id = drag ? drag.id : selectedId;
+  if (!id || pausedAt !== null) return;
+
+  if (!drag || !drag.saved) saveHistory();
+  shapes[id] = rotate(shapes[id]);
+  renderTray();
+
+  if (drag) {
+    const rect = drag.el.getBoundingClientRect();
+    const { saved } = drag;
+    drag.el.remove();
+    startDrag(
+      id,
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+      saved,
+    );
+  }
+}
+
 function checkWin() {
   //완성 체크
   if (trayIds.length !== 0) return;
@@ -543,8 +575,11 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
   if (!hole) return;
 
   const id = board[Number(hole.dataset.y)][Number(hole.dataset.x)];
-  if (id === null || id === fixedId) return;
-
+  if (id === null) return;
+  if (id === fixedId) {
+    say("흔들어서 놓인 조각은 못 빼요");
+    return;
+  }
   saveHistory();
   remove(board, id);
   say("");
@@ -555,27 +590,45 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
 });
 
 document.querySelector("#tray").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
   if (pausedAt !== null || drag) return;
-
   const pieceEl = e.target.closest(".piece");
   if (!pieceEl) return;
+  startDrag(pieceEl.dataset.id, e.clientX, e.clientY, false);
+});
 
-  const id = pieceEl.dataset.id;
-  const ghostEl = createPieceEl(id);
-  ghostEl.classList.add("ghost");
-
-  document.querySelector("#game-container").appendChild(ghostEl);
-
-  drag = { id, el: ghostEl };
-  moveGhost(e.clientX, e.clientY);
+document.querySelector("#game-board").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  //좌표 기억
+  if (pausedAt !== null || drag || trayIds.length === 0) return;
+  const hole = e.target.closest(".hole");
+  if (!hole) return;
+  const x = Number(hole.dataset.x);
+  const y = Number(hole.dataset.y);
+  const id = board[y][x];
+  if (id === null || id === fixedId) return;
+  pressed = { id, x: e.clientX, y: e.clientY };
 });
 
 document.addEventListener("pointermove", (e) => {
+  if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) {
+    const { id } = pressed;
+    pressed = null;
+
+    saveHistory();
+    remove(board, id);
+    trayIds.push(id);
+    renderBoard(board);
+    renderTray();
+
+    startDrag(id, e.clientX, e.clientY, true);
+  }
   if (!drag) return;
   moveGhost(e.clientX, e.clientY);
 });
 
-document.addEventListener("pointerup", () => {
+document.addEventListener("pointerup", (e) => {
+  pressed = null;
   if (!drag) return;
 
   const boardRect = document
@@ -589,8 +642,14 @@ document.addEventListener("pointerup", () => {
 
   const piece = shapes[drag.id];
 
-  if (canPlace(board, piece, x, y)) {
-    saveHistory();
+  const inside =
+    e.clientX >= boardRect.left &&
+    e.clientX <= boardRect.right &&
+    e.clientY >= boardRect.top &&
+    e.clientY <= boardRect.bottom;
+
+  if (inside && canPlace(board, piece, x, y)) {
+    if (!drag.saved) saveHistory();
     place(board, piece, x, y, drag.id);
     trayIds = trayIds.filter((id) => id !== drag.id);
     selectedId = null;
@@ -605,6 +664,7 @@ document.addEventListener("pointerup", () => {
 });
 
 document.addEventListener("pointercancel", () => {
+  pressed = null;
   if (!drag) return;
   drag.el.remove();
   drag = null;
@@ -618,11 +678,24 @@ document.querySelector("#tray").addEventListener("click", (e) => {
   renderTray();
 });
 
-document.querySelector("#rotate").addEventListener("click", () => {
-  if (!selectedId) return; // 고른 조각이 없으면 무시
-  saveHistory();
-  shapes[selectedId] = rotate(shapes[selectedId]);
-  renderTray();
+document.querySelector("#rotate").addEventListener("click", rotateCurrent);
+
+document
+  .querySelector("#game-container")
+  .addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    if (e.pointerType === "touch") return;
+
+    if (!drag) {
+      const pieceEl = e.target.closest(".piece");
+      if (!pieceEl) return;
+      selectedId = pieceEl.dataset.id;
+    }
+    rotateCurrent();
+  });
+
+document.addEventListener("keydown", (e) => {
+  if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey) rotateCurrent();
 });
 
 document.querySelector("#flip").addEventListener("click", () => {
