@@ -117,6 +117,8 @@ let history = []; //이전 상태 저장
 
 let pausedAt = null; //일시정지 시간
 
+let hintCount = 0; //힌트 횟수
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -328,13 +330,21 @@ function solve(board, ids) {
   return false;
 }
 
-function updateTimer() {
-  //시간 계산
-  const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
-  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
-  const secs = String(elapsedSec % 60).padStart(2, "0");
+function say(text) {
+  //텍스트 변경
+  document.querySelector("#message").textContent = text;
+}
 
-  document.querySelector("#game-time").textContent = `${mins}:${secs}`;
+function formatTime(sec) {
+  const mins = String(Math.floor(sec / 60)).padStart(2, "0");
+  const secs = String(sec % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+function updateTimer() {
+  //시간 업데이트
+  const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+  document.querySelector("#game-time").textContent = formatTime(elapsedSec);
 }
 
 function shake() {
@@ -363,6 +373,9 @@ function shake() {
   selectedId = null;
   history = [];
 
+  hintCount = 0;
+  say("조각을 끌어서 판을 채우세요");
+
   //일시정지 초기화
   pausedAt = null;
   renderPause();
@@ -384,9 +397,23 @@ function moveGhost(clientX, clientY) {
 }
 
 function checkWin() {
-  if (trayIds.length === 0) {
-    clearInterval(timerId);
-    console.log("완성!");
+  //완성 체크
+  if (trayIds.length !== 0) return;
+
+  clearInterval(timerId);
+  const sec = Math.floor((Date.now() - startTime) / 1000);
+  const timeStr = formatTime(sec);
+
+  if (hintCount > 0) {
+    say(`완성! ${timeStr} · 힌트 ${hintCount}번`);
+  } else {
+    const best = localStorage.getItem("best");
+    if (best === null || sec < Number(best)) {
+      localStorage.setItem("best", sec);
+      say(`완성! ${timeStr} · 최고 기록!`);
+    } else {
+      say(`완성! ${timeStr}`);
+    }
   }
 }
 
@@ -475,7 +502,7 @@ function giveHint() {
     if (result === true) {
       solution = copy;
     } else {
-      console.log("조각을 몇 개 빼 보세요");
+      say("조각을 몇 개 빼 보세요");
       return;
     }
   }
@@ -498,6 +525,8 @@ function giveHint() {
   trayIds = trayIds.filter((item) => item !== id);
   selectedId = null;
 
+  hintCount++;
+
   renderBoard(board);
   renderTray();
   checkWin();
@@ -515,6 +544,7 @@ document.querySelector("#game-board").addEventListener("click", (e) => {
 
   saveHistory();
   remove(board, id);
+  say("");
   trayIds.push(id);
 
   renderBoard(board);
@@ -579,7 +609,7 @@ document.addEventListener("pointercancel", () => {
 
 document.querySelector("#tray").addEventListener("click", (e) => {
   const pieceEl = e.target.closest(".piece");
-  if (!pieceEl) return; // 조각 바깥 빈 공간을 클릭한 경우 무시
+  if (!pieceEl) return; //빈 공간을 클릭한 경우 무시
 
   selectedId = pieceEl.dataset.id;
   renderTray();

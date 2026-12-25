@@ -134,3 +134,11 @@ button:disabled {
   opacity: 0.4;
   cursor: default;
 }
+
+#message {
+  grid-column: 1 / -1;
+  min-height: 32px;
+  text-align: center;
+  font-size: 20px;
+  color: #fff;
+}
