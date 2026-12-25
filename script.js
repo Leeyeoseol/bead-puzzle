@@ -373,6 +373,66 @@ function moveGhost(clientX, clientY) {
   drag.el.style.top = `${clientY - drag.el.offsetHeight / 2}px`;
 }
 
+function checkWin() {
+  if (trayIds.length === 0) {
+    clearInterval(timerId);
+    console.log("완성!");
+  }
+}
+function giveHint() {
+  //힌트
+  if (trayIds.length === 0) return;
+
+  //모두 일치확인
+  let isCompatible = true;
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (board[y][x] !== null && board[y][x] !== solution[y][x]) {
+        isCompatible = false;
+        break;
+      }
+    }
+    if (!isCompatible) break;
+  }
+
+  //새 풀이 탐색
+  if (!isCompatible) {
+    const copy = board.map((row) => [...row]);
+    const shuffledIds = [...trayIds].sort(() => Math.random() - 0.5);
+
+    tries = 0;
+    const result = solve(copy, shuffledIds);
+
+    if (result === true) {
+      solution = copy;
+    } else {
+      console.log("조각을 몇 개 빼 보세요");
+      return;
+    }
+  }
+
+  //랜덤으로정답 자리 배치
+  const id = trayIds[Math.floor(Math.random() * trayIds.length)];
+  const cells = [];
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (solution[y][x] === id) {
+        cells.push([x, y]);
+      }
+    }
+  }
+
+  place(board, cells, 0, 0, id);
+  shapes[id] = normalize(cells);
+  trayIds = trayIds.filter((item) => item !== id);
+  selectedId = null;
+
+  renderBoard(board);
+  renderTray();
+  checkWin();
+}
+
 document.querySelector("#game-board").addEventListener("click", (e) => {
   //조각 제거
   if (trayIds.length === 0) return;
@@ -432,11 +492,7 @@ document.addEventListener("pointerup", () => {
 
     renderBoard(board);
     renderTray();
-
-    if (trayIds.length === 0) {
-      clearInterval(timerId);
-      console.log("완성!");
-    }
+    checkWin();
   }
 
   drag.el.remove();
@@ -470,4 +526,5 @@ document.querySelector("#flip").addEventListener("click", () => {
 });
 
 document.querySelector("#shake").addEventListener("click", shake);
+document.querySelector("#hint").addEventListener("click", giveHint);
 shake();
