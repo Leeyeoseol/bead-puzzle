@@ -109,6 +109,10 @@ let fixedId = null; // 고정된 조각
 let startTime = 0;
 let timerId = null;
 
+//힌트
+let tries = 0;
+let solution = null;
+
 function createBoard() {
   //2차원 배열
   return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
@@ -253,6 +257,72 @@ function getRandomTransform(piece) {
   }
   return result;
 }
+function orientations(piece) {
+  //조각 당 모든 모양
+  const unique = [];
+  const seen = new Set();
+
+  let current = normalize(piece);
+  for (let f = 0; f < 2; f++) {
+    for (let r = 0; r < 4; r++) {
+      const key = JSON.stringify(current);
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(current);
+      }
+      current = rotate(current);
+    }
+    current = flip(current);
+  }
+  return unique;
+}
+
+const ORIENTATIONS = Object.fromEntries(
+  //모양 계산
+  Object.entries(PIECES).map(([id, piece]) => [id, orientations(piece)]),
+);
+
+function findEmpty(board) {
+  //첫 빈칸
+  for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < ROWS; y++) {
+      if (board[y][x] === null) {
+        return [x, y];
+      }
+    }
+  }
+  return null;
+}
+
+function solve(board, ids) {
+  //풀이 탐색
+  const empty = findEmpty(board);
+  if (!empty) return true; //빈칸이 없으면 true
+
+  if (++tries > 20000) return null; //시도 횟수 초과 포기
+
+  const [ex, ey] = empty;
+
+  for (const id of ids) {
+    const restIds = ids.filter((item) => item !== id);
+
+    for (const shape of ORIENTATIONS[id]) {
+      const x = ex - shape[0][0];
+      const y = ey - shape[0][1];
+
+      if (!canPlace(board, shape, x, y)) continue;
+
+      place(board, shape, x, y, id);
+      const res = solve(board, restIds);
+
+      if (res !== false) return res;
+
+      remove(board, id);
+    }
+  }
+
+  return false;
+}
 
 function updateTimer() {
   //시간 계산
@@ -264,20 +334,31 @@ function updateTimer() {
 }
 
 function shake() {
-  board = createBoard();
-  //초기화
+  const allIds = Object.keys(PIECES);
+  let pickedId = null;
+
+  while (true) {
+    board = createBoard();
+    pickedId = allIds[Math.floor(Math.random() * allIds.length)];
+    placeRandom(board, getRandomTransform(PIECES[pickedId]), pickedId);
+
+    trayIds = allIds.filter((id) => id !== pickedId);
+
+    const copy = board.map((row) => [...row]);
+    const shuffledIds = [...trayIds].sort(() => Math.random() - 0.5);
+
+    tries = 0;
+    const result = solve(copy, shuffledIds);
+
+    if (result === true) {
+      solution = copy; //힌트용저장
+      break;
+    }
+  }
   shapes = { ...PIECES };
   selectedId = null;
-
-  const allIds = Object.keys(PIECES);
-  const pickedId = allIds[Math.floor(Math.random() * allIds.length)];
-
   fixedId = pickedId;
 
-  placeRandom(board, getRandomTransform(PIECES[pickedId]), pickedId);
-  trayIds = allIds.filter((id) => id !== pickedId);
-
-  //시간
   clearInterval(timerId);
   startTime = Date.now();
   updateTimer();
@@ -286,12 +367,28 @@ function shake() {
   renderBoard(board);
   renderTray();
 }
-
 function moveGhost(clientX, clientY) {
   if (!drag) return;
   drag.el.style.left = `${clientX - drag.el.offsetWidth / 2}px`;
   drag.el.style.top = `${clientY - drag.el.offsetHeight / 2}px`;
 }
+
+document.querySelector("#game-board").addEventListener("click", (e) => {
+  //조각 제거
+  if (trayIds.length === 0) return;
+
+  const hole = e.target.closest(".hole");
+  if (!hole) return;
+
+  const id = board[Number(hole.dataset.y)][Number(hole.dataset.x)];
+  if (id === null || id === fixedId) return;
+
+  remove(board, id);
+  trayIds.push(id);
+
+  renderBoard(board);
+  renderTray();
+});
 
 document.querySelector("#tray").addEventListener("pointerdown", (e) => {
   if (drag) return;
@@ -315,7 +412,6 @@ document.addEventListener("pointermove", (e) => {
 });
 
 document.addEventListener("pointerup", () => {
-  if (trayIds.length === 0) return;
   if (!drag) return;
 
   const boardRect = document
