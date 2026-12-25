@@ -116,12 +116,31 @@ button:focus-visible {
 }
 
 #top-buttons button {
-  font-size: 24px;
-  word-break: keep-all;
+  background-position: center 20px;
+  background-repeat: no-repeat;
+  background-size: 48px;
+  image-rendering: pixelated;
 }
-/*  font-size: 24px;
-  word-break: keep-all;
-}*/
+
+#top-buttons button:active:enabled {
+  background-position: center 28px;
+}
+
+#sound-toggle {
+  background-image: url("icon-sound-on.png");
+}
+
+#sound-toggle.off {
+  background-image: url("icon-sound-off.png");
+}
+
+#pause {
+  background-image: url("icon-pause.png");
+}
+
+.paused #pause {
+  background-image: url("icon-play.png");
+}
 
 #rotate,
 #flip {

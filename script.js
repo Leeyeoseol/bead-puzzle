@@ -549,9 +549,9 @@ function renderPause() {
   document.querySelector("#pause").disabled = isShaking;
   document.querySelector("#shake").disabled = isShaking;
 
-  document.querySelector("#pause").textContent = isPaused
-    ? "계속"
-    : "일시 정지";
+  document
+    .querySelector("#pause")
+    .setAttribute("aria-label", isPaused ? "계속하기" : "일시정지");
 }
 
 function togglePause() {
@@ -631,12 +631,11 @@ function giveHint() {
 }
 
 function renderSound() {
-  //소리 켜기/끄기 버튼
-  document.querySelector("#sound-toggle").textContent = muted
-    ? "소리 켜기"
-    : "소리 끄기";
+  //소리 버튼
+  const button = document.querySelector("#sound-toggle");
+  button.classList.toggle("off", muted);
+  button.setAttribute("aria-label", muted ? "소리 켜기" : "소리 끄기");
 }
-
 function toggleSound() {
   muted = !muted;
   localStorage.setItem("muted", muted);
