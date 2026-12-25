@@ -176,9 +176,12 @@ function renderBoard(board) {
       // 데이터(board)를 확인해서 조각이 있으면 배경색 칠하기
       const id = board[y][x];
       if (id !== null) {
-        hole.style.background = COLORS[id];
+        hole.classList.add("filled");
+        if (id === fixedId) {
+          hole.classList.add("fixed");
+        }
+        hole.style.backgroundColor = COLORS[id];
       }
-
       gameBoard.appendChild(hole);
     }
   }
@@ -194,7 +197,7 @@ function createPieceEl(id) {
     bead.classList.add("bead");
     bead.style.gridColumn = px + 1;
     bead.style.gridRow = py + 1;
-    bead.style.background = COLORS[id];
+    bead.style.backgroundColor = COLORS[id];
 
     pieceEl.appendChild(bead);
   }

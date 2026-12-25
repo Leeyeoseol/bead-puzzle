@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>구슬 도트 PNG 생성기</title>
+    <style>
+      body {
+        background: #18181b;
+        color: #fff;
+        font-family: sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        padding: 40px;
+      }
+      .preview-box {
+        display: flex;
+        gap: 32px;
+        align-items: center;
+      }
+      .card {
+        background: #27272a;
+        padding: 20px;
+        border-radius: 12px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      canvas {
+        border: 1px solid #52525b;
+        image-rendering: pixelated;
+        /* 투명 영역 확인용 체크무늬 배경 */
+        background-image:
+          linear-gradient(45deg, #3f3f46 25%, transparent 25%),
+          linear-gradient(-45deg, #3f3f46 25%, transparent 25%),
+          linear-gradient(45deg, transparent 75%, #3f3f46 75%),
+          linear-gradient(-45deg, transparent 75%, #3f3f46 75%);
+        background-size: 16px 16px;
+        background-position:
+          0 0,
+          0 8px,
+          8px -8px,
+          -8px 0;
+      }
+      button {
+        padding: 10px 16px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        border: none;
+        border-radius: 6px;
+        background: #cdf060;
+        color: #18181b;
+      }
+      button:hover {
+        opacity: 0.9;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>16×16 도트 구슬 생성기 (4배 확대 64×64 PNG)</h2>
+
+    <div class="preview-box">
+      <div class="card">
+        <div>bead-mask.png</div>
+        <canvas id="maskCanvas" width="64" height="64"></canvas>
+        <button onclick="download('maskCanvas', 'bead-mask.png')">
+          bead-mask.png 다운로드
+        </button>
+      </div>
+
+      <div class="card">
+        <div>bead-shade.png</div>
+        <canvas id="shadeCanvas" width="64" height="64"></canvas>
+        <button onclick="download('shadeCanvas', 'bead-shade.png')">
+          bead-shade.png 다운로드
+        </button>
+      </div>
+    </div>
+
+    <script>
+      // 16x16 픽셀 맵
+      // '.' = 투명, 'W' = 구슬 기본 영역, 'H' = 하이라이트(흰색 75%), 'S' = 그림자(검정 35%)
+      const PIXEL_MAP = [
+        ".....WWWWWW.....",
+        "...WWWWWWWWWW...",
+        "..WWWWWWWWWWWW..",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        "WWWWWWWWWWWWWWWW",
+        ".WWWWWWWWWWWWWW.",
+        ".WWWWWWWWWWWWWW.",
+        "..WWWWWWWWWWWW..",
+        "...WWWWWWWWWW...",
+        ".....WWWWWW.....",
+      ];
+
+      const SHADE_MAP = [
+        "................",
+        ".....HHHHHH.....",
+        "...HHH....HH....",
+        "..HH............",
+        "..H.............",
+        ".H..............",
+        ".H..............",
+        "................",
+        "................",
+        "..............S.",
+        "..............S.",
+        ".............SS.",
+        "............SS..",
+        "....SS....SSS...",
+        ".....SSSSSS.....",
+        "................",
+      ];
+
+      const SCALE = 4; // 16 * 4 = 64px
+
+      function drawMask() {
+        const ctx = document.getElementById("maskCanvas").getContext("2d");
+        ctx.clearRect(0, 0, 64, 64);
+        ctx.fillStyle = "#ffffff";
+
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            if (PIXEL_MAP[y][x] === "W") {
+              ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+            }
+          }
+        }
+      }
+
+      function drawShade() {
+        const ctx = document.getElementById("shadeCanvas").getContext("2d");
+        ctx.clearRect(0, 0, 64, 64);
+
+        for (let y = 0; y < 16; y++) {
+          for (let x = 0; x < 16; x++) {
+            const ch = SHADE_MAP[y][x];
+            if (ch === "H") {
+              ctx.fillStyle = "rgba(255, 255, 255, 0.75)"; // 하이라이트 75%
+              ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+            } else if (ch === "S") {
+              ctx.fillStyle = "rgba(0, 0, 0, 0.35)"; // 그림자 35%
+              ctx.fillRect(x * SCALE, y * SCALE, SCALE, SCALE);
+            }
+          }
+        }
+      }
+
+      function download(canvasId, filename) {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = document.getElementById(canvasId).toDataURL("image/png");
+        link.click();
+      }
+
+      drawMask();
+      drawShade();
+    </script>
+  </body>
+</html>

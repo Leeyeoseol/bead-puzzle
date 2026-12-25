@@ -110,7 +110,7 @@ button {
 }
 
 .bead {
-  margin: 2px;
+  border-radius: 50%;
 }
 
 .ghost {
@@ -122,9 +122,8 @@ button {
 }
 
 .ghost .bead {
-  margin: 12px;
+  margin: 0;
 }
-
 .paused .hole,
 .paused .piece {
   visibility: hidden;
@@ -141,4 +140,32 @@ button:disabled {
   text-align: center;
   font-size: 20px;
   color: #fff;
+}
+
+.hole.filled {
+  width: 64px;
+  height: 64px;
+  margin: 0;
+  border-radius: 50%;
+}
+
+.hole.fixed {
+  display: grid;
+  place-items: center;
+}
+
+.hole.fixed::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: #0f0f12;
+}
+
+.bead,
+.hole.filled {
+  border-radius: 0;
+  background-image: url("bead-shade.png");
+  background-size: 100% 100%;
+  mask: url("bead-mask.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
 }
