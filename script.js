@@ -1,0 +1,377 @@
+const COLS = 11;
+const ROWS = 5;
+
+const PIECES = {
+  O: [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ],
+  V3: [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+  ],
+  I: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+  ],
+  L4: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [0, 1],
+  ],
+  L5: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [0, 1],
+  ],
+  Y: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [1, 1],
+  ],
+  N: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [2, 1],
+    [3, 1],
+  ],
+  P: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [0, 1],
+    [1, 1],
+  ],
+  U: [
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [0, 1],
+    [2, 1],
+  ],
+  W: [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [2, 1],
+    [2, 2],
+  ],
+  V5: [
+    [0, 0],
+    [0, 1],
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ],
+  X: [
+    [1, 0],
+    [0, 1],
+    [1, 1],
+    [2, 1],
+    [1, 2],
+  ],
+};
+
+const COLORS = {
+  O: "#cdf060",
+  V3: "#ffffff",
+  I: "#7a5cf0",
+  L4: "#ff9a26",
+  L5: "#2f86f6",
+  Y: "#ffaed0",
+  N: "#4cc23a",
+  P: "#ff5a3c",
+  U: "#ffdf2b",
+  W: "#f03a9c",
+  V5: "#62d4f5",
+  X: "#b4b8c4",
+};
+
+let board = createBoard();
+let shapes = {}; // 조각마다 지금 모양
+let selectedId = null; // 고른 조각
+let trayIds = []; // 남은 조각
+let drag = null; //드래그 중인거
+let fixedId = null; // 고정된 조각
+
+//시계
+let startTime = 0;
+let timerId = null;
+
+function createBoard() {
+  //2차원 배열
+  return Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+}
+
+function canPlace(board, piece, x, y) {
+  //가능한지
+  for (const [px, py] of piece) {
+    const nx = x + px;
+    const ny = y + py;
+
+    if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) {
+      return false;
+    }
+    if (board[ny][nx] !== null) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function place(board, piece, x, y, id) {
+  //조각 넣기
+  for (const [px, py] of piece) {
+    const nx = x + px;
+    const ny = y + py;
+    board[ny][nx] = id;
+  }
+}
+
+function remove(board, id) {
+  //id로 조각 제거
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (board[y][x] === id) {
+        board[y][x] = null;
+      }
+    }
+  }
+}
+
+function renderBoard(board) {
+  //생성하고 색칠
+  const gameBoard = document.querySelector("#game-board");
+  gameBoard.innerHTML = ``;
+
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      const hole = document.createElement("div");
+
+      hole.classList.add("hole");
+      hole.dataset.x = x;
+      hole.dataset.y = y;
+
+      // 데이터(board)를 확인해서 조각이 있으면 배경색 칠하기
+      const id = board[y][x];
+      if (id !== null) {
+        hole.style.background = COLORS[id];
+      }
+
+      gameBoard.appendChild(hole);
+    }
+  }
+}
+
+function createPieceEl(id) {
+  const pieceEl = document.createElement("div");
+  pieceEl.classList.add("piece");
+  pieceEl.dataset.id = id;
+
+  for (const [px, py] of shapes[id]) {
+    const bead = document.createElement("div");
+    bead.classList.add("bead");
+    bead.style.gridColumn = px + 1;
+    bead.style.gridRow = py + 1;
+    bead.style.background = COLORS[id];
+
+    pieceEl.appendChild(bead);
+  }
+
+  return pieceEl;
+}
+
+function renderTray() {
+  //남은 조각 그리기
+  const tray = document.querySelector("#tray");
+  tray.innerHTML = ``;
+
+  for (const id of Object.keys(PIECES)) {
+    if (!trayIds.includes(id)) {
+      const emptySlot = document.createElement("div");
+      tray.appendChild(emptySlot);
+      continue;
+    }
+
+    const pieceEl = createPieceEl(id);
+    if (id === selectedId) {
+      pieceEl.classList.add("selected");
+    }
+
+    tray.appendChild(pieceEl);
+  }
+}
+
+function placeRandom(board, piece, id) {
+  while (true) {
+    const x = Math.floor(Math.random() * COLS);
+    const y = Math.floor(Math.random() * ROWS);
+
+    if (canPlace(board, piece, x, y)) {
+      place(board, piece, x, y, id);
+      break;
+    }
+  }
+}
+
+function normalize(piece) {
+  //0,0기준 정렬
+  const minX = Math.min(...piece.map(([x, y]) => x));
+  const minY = Math.min(...piece.map(([x, y]) => y));
+
+  return piece
+    .map(([x, y]) => [x - minX, y - minY])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+function rotate(piece) {
+  //90도 회전
+  return normalize(piece.map(([x, y]) => [-y, x]));
+}
+
+function flip(piece) {
+  //좌우
+  return normalize(piece.map(([x, y]) => [-x, y]));
+}
+
+function getRandomTransform(piece) {
+  let result = Math.random() < 0.5 ? flip(piece) : piece;
+  const times = Math.floor(Math.random() * 4);
+  for (let i = 0; i < times; i++) {
+    result = rotate(result);
+  }
+  return result;
+}
+
+function updateTimer() {
+  //시간 계산
+  const elapsedSec = Math.floor((Date.now() - startTime) / 1000);
+  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, "0");
+  const secs = String(elapsedSec % 60).padStart(2, "0");
+
+  document.querySelector("#game-time").textContent = `${mins}:${secs}`;
+}
+
+function shake() {
+  board = createBoard();
+  //초기화
+  shapes = { ...PIECES };
+  selectedId = null;
+
+  const allIds = Object.keys(PIECES);
+  const pickedId = allIds[Math.floor(Math.random() * allIds.length)];
+
+  fixedId = pickedId;
+
+  placeRandom(board, getRandomTransform(PIECES[pickedId]), pickedId);
+  trayIds = allIds.filter((id) => id !== pickedId);
+
+  //시간
+  clearInterval(timerId);
+  startTime = Date.now();
+  updateTimer();
+  timerId = setInterval(updateTimer, 200);
+
+  renderBoard(board);
+  renderTray();
+}
+
+function moveGhost(clientX, clientY) {
+  if (!drag) return;
+  drag.el.style.left = `${clientX - drag.el.offsetWidth / 2}px`;
+  drag.el.style.top = `${clientY - drag.el.offsetHeight / 2}px`;
+}
+
+document.querySelector("#tray").addEventListener("pointerdown", (e) => {
+  if (drag) return;
+
+  const pieceEl = e.target.closest(".piece");
+  if (!pieceEl) return;
+
+  const id = pieceEl.dataset.id;
+  const ghostEl = createPieceEl(id);
+  ghostEl.classList.add("ghost");
+
+  document.querySelector("#game-container").appendChild(ghostEl);
+
+  drag = { id, el: ghostEl };
+  moveGhost(e.clientX, e.clientY);
+});
+
+document.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  moveGhost(e.clientX, e.clientY);
+});
+
+document.addEventListener("pointerup", () => {
+  if (trayIds.length === 0) return;
+  if (!drag) return;
+
+  const boardRect = document
+    .querySelector("#game-board")
+    .getBoundingClientRect();
+  const ghostRect = drag.el.getBoundingClientRect();
+  const cell = boardRect.width / COLS;
+
+  const x = Math.round((ghostRect.left - boardRect.left) / cell);
+  const y = Math.round((ghostRect.top - boardRect.top) / cell);
+
+  const piece = shapes[drag.id];
+
+  if (canPlace(board, piece, x, y)) {
+    place(board, piece, x, y, drag.id);
+    trayIds = trayIds.filter((id) => id !== drag.id);
+    selectedId = null;
+
+    renderBoard(board);
+    renderTray();
+
+    if (trayIds.length === 0) {
+      clearInterval(timerId);
+      console.log("완성!");
+    }
+  }
+
+  drag.el.remove();
+  drag = null;
+});
+
+document.addEventListener("pointercancel", () => {
+  if (!drag) return;
+  drag.el.remove();
+  drag = null;
+});
+
+document.querySelector("#tray").addEventListener("click", (e) => {
+  const pieceEl = e.target.closest(".piece");
+  if (!pieceEl) return; // 조각 바깥 빈 공간을 클릭한 경우 무시
+
+  selectedId = pieceEl.dataset.id;
+  renderTray();
+});
+
+document.querySelector("#rotate").addEventListener("click", () => {
+  if (!selectedId) return; // 고른 조각이 없으면 무시
+  shapes[selectedId] = rotate(shapes[selectedId]);
+  renderTray();
+});
+
+document.querySelector("#flip").addEventListener("click", () => {
+  if (!selectedId) return; // 고른 조각이 없으면 무시
+  shapes[selectedId] = flip(shapes[selectedId]);
+  renderTray();
+});
+
+document.querySelector("#shake").addEventListener("click", shake);
+shake();
